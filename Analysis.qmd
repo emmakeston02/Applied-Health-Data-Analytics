@@ -1,0 +1,39 @@
+---
+title: "Untitled"
+format: html
+---
+
+```{python}
+import pandas as pd 
+```
+
+1. Data Cleaning: 
+
+```{python}
+#renaming columns: all lower case, removing random symbols, and standardising first to 1st
+# df is already in tidy format  
+
+raw_data = pd.read_csv("mimic_iac.csv")
+raw_data.columns = (raw_data.columns.str.lower()
+                    .str.replace(r'[^a-z0-9_]', '', regex=True)
+                    .str.replace(r'_first$', '_1st', regex=True))
+
+df = raw_data.copy()   # keep raw_data untouched for reference
+cleaning_log = []      # record of every change, for the write-up
+```
+
+
+### 1.1 Duplicate rows
+```{python}
+
+# The extract should contain one row per patient (first ICU admission only)
+n_dup_rows = df.duplicated().sum()
+n_dup_ids = df["patient_id"].duplicated().sum()
+print(f"Exact duplicate rows: {n_dup_rows}; duplicated patient_ids: {n_dup_ids}")
+
+df = df.drop_duplicates()
+cleaning_log.append(("all", "exact duplicate rows removed", n_dup_rows))
+
+# Confirm no patient appears twice with *different* values
+assert df["patient_id"].is_unique, "Some patient_ids still repeat with differing data - inspect these"
+```
