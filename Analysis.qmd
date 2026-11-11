@@ -25,7 +25,6 @@ cleaning_log = []      # record of every change, for the write-up
 
 ### 1.1 Duplicate rows
 ```{python}
-
 # The extract should contain one row per patient (first ICU admission only)
 n_dup_rows = df.duplicated().sum()
 n_dup_ids = df["patient_id"].duplicated().sum()
@@ -37,3 +36,18 @@ cleaning_log.append(("all", "exact duplicate rows removed", n_dup_rows))
 # Confirm no patient appears twice with *different* values
 assert df["patient_id"].is_unique, "Some patient_ids still repeat with differing data - inspect these"
 ```
+
+### 1.2 Inconsistent text categories
+
+```{python}
+print(df["service_unit"].value_counts())
+print(df["day_icu_intime"].value_counts())
+
+df["service_unit"] = df["service_unit"].str.strip().str.upper()      # sicu -> SICU
+df["day_icu_intime"] = df["day_icu_intime"].str.strip().str.title()  # MONDAY -> Monday
+
+# Check the text and numeric versions of each variable now agree
+print(pd.crosstab(df["service_unit"], df["service_num"]))
+print(pd.crosstab(df["day_icu_intime"], df["day_icu_intime_num"]))
+```
+
