@@ -4,7 +4,8 @@ format: html
 ---
 
 ```{python}
-import pandas as pd 
+import pandas as pd
+import numpy as np
 ```
 
 1. Data Cleaning: 
@@ -50,4 +51,75 @@ df["day_icu_intime"] = df["day_icu_intime"].str.strip().str.title()  # MONDAY ->
 print(pd.crosstab(df["service_unit"], df["service_num"]))
 print(pd.crosstab(df["day_icu_intime"], df["day_icu_intime_num"]))
 ```
+
+### 1.3 Binary variable check
+
+```{python}
+#confirm every binary variable only holds 0, 1 or missing.
+binary_vars = [c for c in df.columns if c.endswith("_flg")] + ["gender_num", "service_num"]
+
+for c in binary_vars:
+    bad = ~df[c].isin([0, 1]) & df[c].notna()
+    assert not bad.any(), f"{c} has values other than 0/1"
+```
+
+### 1.4 Impossible/implausible values
+
+```{python}
+# Look at the ranges first - this is what justifies the rules below
+df.describe().T[["min", "25%", "50%", "75%", "max"]].round(1)
+```
+
+```{python}
+# Age: negative values treated as sign-entry errors and made positive
+neg_age = df["age"] < 0
+print(f"Negative ages corrected: {neg_age.sum()} -> {sorted(df.loc[neg_age, 'age'].abs().round(1).tolist())}")
+df.loc[neg_age, "age"] = df.loc[neg_age, "age"].abs()
+cleaning_log.append(("age", "negative age made positive (sign error)", int(neg_age.sum())))
+
+# Then apply the adult-only inclusion criterion: exclude patients under 18
+under_18 = df["age"] < 18
+print(f"Patients under 18 excluded: {under_18.sum()}")
+df = df.loc[~under_18].copy()
+cleaning_log.append(("age", "patient excluded: age < 18", int(under_18.sum())))
+```
+
+```{python}
+# Rules for values that are physiologically impossible, or implausible 
+# Values breaking a rule are set to missing (NaN) and handled in the missing-data step.
+implausible_rules = {
+    "hr_1st":         lambda s: s > 250,  # 10 entries of 1000: Assume this is a placeholder/entry error
+    "temp_1st":       lambda s: s < 90,   # 7 entries of 32F (0C): Assume this is a placeholder/entry error
+}
+
+for col, rule in implausible_rules.items():
+    mask = rule(df[col])
+    if mask.any():
+        print(f"{col}: {mask.sum()} value(s) set to NaN -> {sorted(df.loc[mask, col].round(1).tolist())}")
+    cleaning_log.append((col, "implausible value set to NaN", int(mask.sum())))
+    df.loc[mask, col] = np.nan
+```
+
+### 1.7 Cleaning summary
+
+```{python}
+log = pd.DataFrame(cleaning_log, columns=["variable", "action", "n_affected"])
+log = log[log["n_affected"] > 0]
+print(f"Rows: {len(raw_data)} raw -> {len(df)} clean")
+log
+```
+
+
+2. Missingness 
+```{python}
+missing = (df.isna().sum().to_frame("n_missing")
+             .assign(pct=lambda t: (100 * t["n_missing"] / len(df)).round(1))
+             .query("n_missing > 0")
+             .sort_values("pct", ascending=False))
+missing
+```
+
+
+
+
 
