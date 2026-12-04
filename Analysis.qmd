@@ -222,3 +222,21 @@ imp_df = df[outcome_exposure + demographics + vitals + labs + comorbid + ["log_i
 
 imp_df.isna().sum()[lambda s: s > 0]
 ```
+
+
+```{python}
+# 2. Create m imputed datasets
+m = 20
+binary_cols = [c for c in imp_df.columns if imp_df[c].dropna().isin([0, 1]).all()]
+
+imputed_sets = []
+for i in range(m):
+    imp = IterativeImputer(max_iter=20,
+                           sample_posterior=True,   # random draws -> proper MI
+                           random_state=i,          # different seed each dataset
+                           min_value=imp_df.min(),  # keep values in observed range
+                           max_value=imp_df.max())
+    d = pd.DataFrame(imp.fit_transform(imp_df), columns=imp_df.columns, index=imp_df.index)
+    d[binary_cols] = d[binary_cols].round()          # imputed binaries back to 0/1
+    imputed_sets.append(d)
+```
