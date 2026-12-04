@@ -128,4 +128,19 @@ log
 ```
 
 
+## 2. Missing data
 
+```{python}
+missing = (df.isna().sum().to_frame("n_missing")
+             .assign(pct=lambda t: (100 * t["n_missing"] / len(df)).round(1))
+             .query("n_missing > 0")
+             .sort_values("pct", ascending=False))
+missing
+```
+
+Plan for missing data:
+
+- <5% missing, or Missing Completely at Random (MCAR) → complete-case analysis, as minimal bias is expected
+- ≥5% missing and not MCAR → multiple imputation
+
+Of the analysis variables, only weight is above the 5% threshold (6.3%). We therefore test whether it is MCAR.
