@@ -249,6 +249,7 @@ print(f"Imputed weight mean (dataset 1): {imputed_sets[0].loc[w_mask, 'weight_1s
 ## 3. Negative binomial regression
 
 Covariates were chosen on clinical grounds: demographics, SOFA score, admission timing, comorbidities and first-day vital signs.
+### 3.1 Formula 
 
 ```{python}
 adj_formula = ("abg_count ~ aline_flg + age + gender_num + weight_1st + service_num"
@@ -293,4 +294,18 @@ def pool_nb(formula, datasets):
     }).drop("Intercept").round(3)
     print(f"Converged in {n_conv}/{m} datasets; mean alpha = {np.mean(alphas):.3f}")
     return table
+```
+
+### 3.3 Unadjusted model
+
+```{python}
+crude = pool_nb("abg_count ~ aline_flg", imputed_sets)
+crude
+```
+
+### 3.4 Adjusted model (main analysis)
+
+```{python}
+adjusted = pool_nb(adj_formula, imputed_sets)
+adjusted
 ```
