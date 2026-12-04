@@ -192,3 +192,31 @@ or_table = pd.DataFrame({
 }).round(3)
 or_table
 ```
+
+### 2.2 Multiple imputation
+
+Variables in the imputation model:
+
+- Outcome: ABG count
+- Exposure: IAC use
+- Offset: log ICU length of stay
+- Demographics: age, gender, weight, service unit, SOFA score, weekday/weekend admission, day/night admission (night = 19:00–07:00)
+- Vital signs: MAP, heart rate, SpO₂, temperature
+- Laboratory values: WBC, haemoglobin, platelets, sodium, potassium, bicarbonate (tco2_1st), chloride, BUN, creatinine
+- All comorbidity flags
+
+```{python}
+# 1. Variables in the imputation model (outcome and exposure must be included)
+outcome_exposure = ["abg_count", "aline_flg"]
+demographics = ["age", "gender_num", "weight_1st", "service_num", "sofa_1st",
+                "weekend_adm", "night_adm"]
+vitals = ["map_1st", "hr_1st", "spo2_1st", "temp_1st"]
+labs = ["wbc_1st", "hgb_1st", "platelet_1st", "sodium_1st", "potassium_1st",
+        "tco2_1st", "chloride_1st", "bun_1st", "creatinine_1st"]
+comorbid = ["chf_flg", "afib_flg", "renal_flg", "liver_flg", "copd_flg",
+            "cad_flg", "stroke_flg", "mal_flg", "resp_flg"]
+
+imp_df = df[outcome_exposure + demographics + vitals + labs + comorbid + ["log_icu_los"]].copy()
+
+imp_df.isna().sum()[lambda s: s > 0]
+```
