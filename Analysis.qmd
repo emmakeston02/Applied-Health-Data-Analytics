@@ -258,3 +258,39 @@ adj_formula = ("abg_count ~ aline_flg + age + gender_num + weight_1st + service_
                " + map_1st + hr_1st + spo2_1st + temp_1st")
 
 ```
+
+### 3.2 Pooling function (Rubin's rules)
+
+```{python}
+def pool_nb(formula, datasets):
+    """Fit a negative binomial model (log ICU LOS offset) in each imputed
+    dataset and pool the results with Rubin's rules. Returns IRRs."""
+    m = len(datasets)
+    params, variances, alphas, n_conv = [], [], [], 0
+    for d in datasets:
+        fit = smf.negativebinomial(formula, data=d, offset=d["log_icu_los"]).fit(
+            disp=0, maxiter=1000)                          # allow enough iterations
+        n_conv += fit.mle_retvals["converged"]             # count converged fits
+        params.append(fit.params.drop("alpha"))            # alpha = dispersion parameter
+        variances.append(fit.bse.drop("alpha") ** 2)
+        alphas.append(fit.params["alpha"])
+    params, variances = pd.DataFrame(params), pd.DataFrame(variances)
+
+    q_bar = params.mean()                 # pooled log-IRR
+    w = variances.mean()                  # within-imputation variance
+    b = params.var(ddof=1)                # between-imputation variance
+    t = w + (1 + 1/m) * b                 # total variance
+    se = np.sqrt(t)
+    r = (1 + 1/m) * b / w
+    dof = (m - 1) * (1 + 1/r) ** 2
+    t_crit = stats.t.ppf(0.975, dof)
+
+    table = pd.DataFrame({
+        "IRR": np.exp(q_bar),
+        "CI_lower": np.exp(q_bar - t_crit * se),
+        "CI_upper": np.exp(q_bar + t_crit * se),
+        "p_value": 2 * stats.t.sf(np.abs(q_bar / se), dof),
+    }).drop("Intercept").round(3)
+    print(f"Converged in {n_conv}/{m} datasets; mean alpha = {np.mean(alphas):.3f}")
+    return table
+```
