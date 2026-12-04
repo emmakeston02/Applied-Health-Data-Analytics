@@ -205,6 +205,8 @@ Variables in the imputation model:
 - Laboratory values: WBC, haemoglobin, platelets, sodium, potassium, bicarbonate (tco2_1st), chloride, BUN, creatinine
 - All comorbidity flags
 
+BMI is excluded (derived from weight). PO₂ and PCO₂ are excluded because they come from ABG tests (the outcome).
+
 ```{python}
 # 1. Variables in the imputation model (outcome and exposure must be included)
 outcome_exposure = ["abg_count", "aline_flg"]
