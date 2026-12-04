@@ -245,3 +245,16 @@ w_mask = imp_df["weight_1st"].isna()
 print(f"Observed weight mean: {imp_df['weight_1st'].mean():.1f} kg")
 print(f"Imputed weight mean (dataset 1): {imputed_sets[0].loc[w_mask, 'weight_1st'].mean():.1f} kg")
 ```
+
+## 3. Negative binomial regression
+
+Covariates were chosen on clinical grounds: demographics, SOFA score, admission timing, comorbidities and first-day vital signs.
+
+```{python}
+adj_formula = ("abg_count ~ aline_flg + age + gender_num + weight_1st + service_num"
+               " + sofa_1st + weekend_adm + night_adm"
+               " + chf_flg + afib_flg + renal_flg + liver_flg + copd_flg"
+               " + cad_flg + stroke_flg + mal_flg + resp_flg"
+               " + map_1st + hr_1st + spo2_1st + temp_1st")
+
+```
