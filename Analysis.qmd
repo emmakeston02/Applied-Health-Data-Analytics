@@ -324,3 +324,53 @@ adjusted = pool_nb(adj_formula, imputed_sets)
 adjusted
 ```
 
+
+
+## 4. Sensitivity analyses
+
+### 4.1 Additional adjustment for first-day laboratory values
+
+```{python}
+# PO2 and PCO2 excluded: they come from ABG tests, i.e. the outcome
+clinical_formula = adj_formula + (
+    " + wbc_1st + hgb_1st + platelet_1st + sodium_1st + potassium_1st"
+    " + tco2_1st + chloride_1st + bun_1st + creatinine_1st")
+
+sens_clinical = pool_nb(clinical_formula, imputed_sets)
+sens_clinical
+```
+
+### 4.2 Complete-case analysis (no imputation)
+
+```{python}
+cc_vars = ["abg_count", "aline_flg", "age", "gender_num", "weight_1st",
+           "service_num", "sofa_1st", "weekend_adm", "night_adm",
+           "chf_flg", "afib_flg", "renal_flg", "liver_flg", "copd_flg",
+           "cad_flg", "stroke_flg", "mal_flg", "resp_flg",
+           "map_1st", "hr_1st", "spo2_1st", "temp_1st"]
+
+cc = df.dropna(subset=cc_vars)
+cc_fit = smf.negativebinomial(adj_formula, data=cc,
+                              offset=cc["log_icu_los"]).fit(disp=0, maxiter=1000)
+print(f"Complete-case n = {len(cc)}; converged: {cc_fit.mle_retvals['converged']}")
+```
+
+### 4.3 Summary: IAC effect across analyses
+
+```{python}
+cc_ci = np.exp(cc_fit.conf_int().loc["aline_flg"])
+cols = ["IRR", "CI_lower", "CI_upper"]
+
+summary = pd.DataFrame(
+    [["Unadjusted (multiple imputation)", len(imputed_sets[0]),
+      *crude.loc["aline_flg", cols]],
+     ["Main model (multiple imputation)", len(imputed_sets[0]),
+      *adjusted.loc["aline_flg", cols]],
+     ["+ laboratory values (multiple imputation)", len(imputed_sets[0]),
+      *sens_clinical.loc["aline_flg", cols]],
+     ["Complete-case", len(cc),
+      np.exp(cc_fit.params["aline_flg"]), cc_ci[0], cc_ci[1]]],
+    columns=["Analysis", "n", "IRR", "CI_lower", "CI_upper"]
+).round({"IRR": 2, "CI_lower": 2, "CI_upper": 2})
+summary
+```
