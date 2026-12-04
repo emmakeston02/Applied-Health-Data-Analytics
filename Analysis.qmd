@@ -248,8 +248,9 @@ print(f"Imputed weight mean (dataset 1): {imputed_sets[0].loc[w_mask, 'weight_1s
 
 ## 3. Negative binomial regression
 
+### 3.1 Model formula and overdispersion check
+
 Covariates were chosen on clinical grounds: demographics, SOFA score, admission timing, comorbidities and first-day vital signs.
-### 3.1 Formula 
 
 ```{python}
 adj_formula = ("abg_count ~ aline_flg + age + gender_num + weight_1st + service_num"
@@ -258,6 +259,19 @@ adj_formula = ("abg_count ~ aline_flg + age + gender_num + weight_1st + service_
                " + cad_flg + stroke_flg + mal_flg + resp_flg"
                " + map_1st + hr_1st + spo2_1st + temp_1st")
 
+# Mean vs variance of the outcome (Poisson assumes they are equal)
+abg_mean, abg_var = df["abg_count"].mean(), df["abg_count"].var()
+print(f"ABG count: mean = {abg_mean:.2f}, variance = {abg_var:.2f}, ratio = {abg_var / abg_mean:.1f}")
+print(df.groupby("aline_flg")["abg_count"].agg(["mean", "var"]).round(2))
+
+# Model-based check: Poisson version of the main model
+d = imputed_sets[0]   # outcome model needs covariates, so use an imputed dataset
+poisson_fit = smf.glm(adj_formula, data=d, family=sm.families.Poisson(),
+                      offset=d["log_icu_los"]).fit()
+
+# Pearson dispersion statistic: ~1 if Poisson fits, >1 = overdispersion
+dispersion = poisson_fit.pearson_chi2 / poisson_fit.df_resid
+print(f"Pearson dispersion statistic: {dispersion:.2f}")
 ```
 
 ### 3.2 Pooling function (Rubin's rules)
@@ -309,3 +323,4 @@ crude
 adjusted = pool_nb(adj_formula, imputed_sets)
 adjusted
 ```
+
