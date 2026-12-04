@@ -245,3 +245,132 @@ w_mask = imp_df["weight_1st"].isna()
 print(f"Observed weight mean: {imp_df['weight_1st'].mean():.1f} kg")
 print(f"Imputed weight mean (dataset 1): {imputed_sets[0].loc[w_mask, 'weight_1st'].mean():.1f} kg")
 ```
+
+## 3. Negative binomial regression
+
+### 3.1 Model formula and overdispersion check
+
+Covariates were chosen on clinical grounds: demographics, SOFA score, admission timing, comorbidities and first-day vital signs.
+
+```{python}
+adj_formula = ("abg_count ~ aline_flg + age + gender_num + weight_1st + service_num"
+               " + sofa_1st + weekend_adm + night_adm"
+               " + chf_flg + afib_flg + renal_flg + liver_flg + copd_flg"
+               " + cad_flg + stroke_flg + mal_flg + resp_flg"
+               " + map_1st + hr_1st + spo2_1st + temp_1st")
+
+# Mean vs variance of the outcome (Poisson assumes they are equal)
+abg_mean, abg_var = df["abg_count"].mean(), df["abg_count"].var()
+print(f"ABG count: mean = {abg_mean:.2f}, variance = {abg_var:.2f}, ratio = {abg_var / abg_mean:.1f}")
+print(df.groupby("aline_flg")["abg_count"].agg(["mean", "var"]).round(2))
+
+# Model-based check: Poisson version of the main model
+d = imputed_sets[0]   # outcome model needs covariates, so use an imputed dataset
+poisson_fit = smf.glm(adj_formula, data=d, family=sm.families.Poisson(),
+                      offset=d["log_icu_los"]).fit()
+
+# Pearson dispersion statistic: ~1 if Poisson fits, >1 = overdispersion
+dispersion = poisson_fit.pearson_chi2 / poisson_fit.df_resid
+print(f"Pearson dispersion statistic: {dispersion:.2f}")
+```
+
+### 3.2 Pooling function (Rubin's rules)
+
+```{python}
+def pool_nb(formula, datasets):
+    """Fit a negative binomial model (log ICU LOS offset) in each imputed
+    dataset and pool the results with Rubin's rules. Returns IRRs."""
+    m = len(datasets)
+    params, variances, alphas, n_conv = [], [], [], 0
+    for d in datasets:
+        fit = smf.negativebinomial(formula, data=d, offset=d["log_icu_los"]).fit(
+            disp=0, maxiter=1000)                          # allow enough iterations
+        n_conv += fit.mle_retvals["converged"]             # count converged fits
+        params.append(fit.params.drop("alpha"))            # alpha = dispersion parameter
+        variances.append(fit.bse.drop("alpha") ** 2)
+        alphas.append(fit.params["alpha"])
+    params, variances = pd.DataFrame(params), pd.DataFrame(variances)
+
+    q_bar = params.mean()                 # pooled log-IRR
+    w = variances.mean()                  # within-imputation variance
+    b = params.var(ddof=1)                # between-imputation variance
+    t = w + (1 + 1/m) * b                 # total variance
+    se = np.sqrt(t)
+    r = (1 + 1/m) * b / w
+    dof = (m - 1) * (1 + 1/r) ** 2
+    t_crit = stats.t.ppf(0.975, dof)
+
+    table = pd.DataFrame({
+        "IRR": np.exp(q_bar),
+        "CI_lower": np.exp(q_bar - t_crit * se),
+        "CI_upper": np.exp(q_bar + t_crit * se),
+        "p_value": 2 * stats.t.sf(np.abs(q_bar / se), dof),
+    }).drop("Intercept").round(3)
+    print(f"Converged in {n_conv}/{m} datasets; mean alpha = {np.mean(alphas):.3f}")
+    return table
+```
+
+### 3.3 Unadjusted model
+
+```{python}
+crude = pool_nb("abg_count ~ aline_flg", imputed_sets)
+crude
+```
+
+### 3.4 Adjusted model (main analysis)
+
+```{python}
+adjusted = pool_nb(adj_formula, imputed_sets)
+adjusted
+```
+
+
+
+## 4. Sensitivity analyses
+
+### 4.1 Additional adjustment for first-day laboratory values
+
+```{python}
+# PO2 and PCO2 excluded: they come from ABG tests, i.e. the outcome
+clinical_formula = adj_formula + (
+    " + wbc_1st + hgb_1st + platelet_1st + sodium_1st + potassium_1st"
+    " + tco2_1st + chloride_1st + bun_1st + creatinine_1st")
+
+sens_clinical = pool_nb(clinical_formula, imputed_sets)
+sens_clinical
+```
+
+### 4.2 Complete-case analysis (no imputation)
+
+```{python}
+cc_vars = ["abg_count", "aline_flg", "age", "gender_num", "weight_1st",
+           "service_num", "sofa_1st", "weekend_adm", "night_adm",
+           "chf_flg", "afib_flg", "renal_flg", "liver_flg", "copd_flg",
+           "cad_flg", "stroke_flg", "mal_flg", "resp_flg",
+           "map_1st", "hr_1st", "spo2_1st", "temp_1st"]
+
+cc = df.dropna(subset=cc_vars)
+cc_fit = smf.negativebinomial(adj_formula, data=cc,
+                              offset=cc["log_icu_los"]).fit(disp=0, maxiter=1000)
+print(f"Complete-case n = {len(cc)}; converged: {cc_fit.mle_retvals['converged']}")
+```
+
+### 4.3 Summary: IAC effect across analyses
+
+```{python}
+cc_ci = np.exp(cc_fit.conf_int().loc["aline_flg"])
+cols = ["IRR", "CI_lower", "CI_upper"]
+
+summary = pd.DataFrame(
+    [["Unadjusted (multiple imputation)", len(imputed_sets[0]),
+      *crude.loc["aline_flg", cols]],
+     ["Main model (multiple imputation)", len(imputed_sets[0]),
+      *adjusted.loc["aline_flg", cols]],
+     ["+ laboratory values (multiple imputation)", len(imputed_sets[0]),
+      *sens_clinical.loc["aline_flg", cols]],
+     ["Complete-case", len(cc),
+      np.exp(cc_fit.params["aline_flg"]), cc_ci[0], cc_ci[1]]],
+    columns=["Analysis", "n", "IRR", "CI_lower", "CI_upper"]
+).round({"IRR": 2, "CI_lower": 2, "CI_upper": 2})
+summary
+```
