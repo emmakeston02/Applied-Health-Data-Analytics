@@ -128,4 +128,67 @@ log
 ```
 
 
+## 2. Missing data
 
+```{python}
+missing = (df.isna().sum().to_frame("n_missing")
+             .assign(pct=lambda t: (100 * t["n_missing"] / len(df)).round(1))
+             .query("n_missing > 0")
+             .sort_values("pct", ascending=False))
+missing
+```
+
+Plan for missing data:
+
+- <5% missing, or Missing Completely at Random (MCAR) → complete-case analysis, as minimal bias is expected
+- ≥5% missing and not MCAR → multiple imputation
+
+Of the analysis variables, only weight is above the 5% threshold (6.3%). We therefore test whether it is MCAR.
+
+### 2.1 Checking for MCAR
+
+```{python}
+# Indicator: 1 = weight missing
+df["weight_missing"] = df["weight_1st"].isna().astype(int)
+print(f"Weight missing: {df['weight_missing'].sum()} ({100 * df['weight_missing'].mean():.1f}%)")
+
+# 1. Compare patients with vs without missing weight
+cont_vars = ["age", "sapsi_1st", "sofa_1st", "map_1st", "hr_1st", "temp_1st",
+             "abg_count", "icu_los_day", "hgb_1st", "creatinine_1st", "iv_day_1"]
+bin_vars = ["aline_flg", "gender_num", "service_num", "hosp_exp_flg",
+            "chf_flg", "copd_flg", "renal_flg", "resp_flg", "mal_flg",
+            "weekend_adm", "night_adm"]
+
+rows = []
+for v in cont_vars:   # medians and Mann-Whitney U (several variables skewed; SOFA/SAPS are ordinal scores)
+    miss = df.loc[df["weight_missing"] == 1, v].dropna()
+    obs  = df.loc[df["weight_missing"] == 0, v].dropna()
+    rows.append((v, f"{obs.median():.1f}", f"{miss.median():.1f}", stats.mannwhitneyu(miss, obs).pvalue))
+for v in bin_vars:    # proportions and chi-squared
+    obs_pct  = 100 * df.loc[df["weight_missing"] == 0, v].mean()
+    miss_pct = 100 * df.loc[df["weight_missing"] == 1, v].mean()
+    p = stats.chi2_contingency(pd.crosstab(df[v], df["weight_missing"]))[1]
+    rows.append((v, f"{obs_pct:.1f}%", f"{miss_pct:.1f}%", p))
+
+comparison = pd.DataFrame(rows, columns=["variable", "weight recorded", "weight missing", "p_value"])
+comparison["p_value"] = comparison["p_value"].round(4)
+comparison
+```
+
+```{python}
+# 2. Which variables independently predict missingness?
+miss_model = smf.logit(
+    "weight_missing ~ aline_flg + age + gender_num + service_num + sofa_1st + abg_count + hosp_exp_flg + weekend_adm",
+    data=df).fit(disp=0)
+
+print(miss_model.summary2().tables[1].round(3))
+
+# Odds ratios with 95% CIs
+or_table = pd.DataFrame({
+    "OR": np.exp(miss_model.params),
+    "CI_lower": np.exp(miss_model.conf_int()[0]),
+    "CI_upper": np.exp(miss_model.conf_int()[1]),
+    "p_value": miss_model.pvalues
+}).round(3)
+or_table
+```
