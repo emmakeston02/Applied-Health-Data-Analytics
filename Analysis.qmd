@@ -144,3 +144,33 @@ Plan for missing data:
 - ≥5% missing and not MCAR → multiple imputation
 
 Of the analysis variables, only weight is above the 5% threshold (6.3%). We therefore test whether it is MCAR.
+
+### 2.1 Checking for MCAR
+
+```{python}
+# Indicator: 1 = weight missing
+df["weight_missing"] = df["weight_1st"].isna().astype(int)
+print(f"Weight missing: {df['weight_missing'].sum()} ({100 * df['weight_missing'].mean():.1f}%)")
+
+# 1. Compare patients with vs without missing weight
+cont_vars = ["age", "sapsi_1st", "sofa_1st", "map_1st", "hr_1st", "temp_1st",
+             "abg_count", "icu_los_day", "hgb_1st", "creatinine_1st", "iv_day_1"]
+bin_vars = ["aline_flg", "gender_num", "service_num", "hosp_exp_flg",
+            "chf_flg", "copd_flg", "renal_flg", "resp_flg", "mal_flg",
+            "weekend_adm", "night_adm"]
+
+rows = []
+for v in cont_vars:   # medians and Mann-Whitney U (several variables skewed; SOFA/SAPS are ordinal scores)
+    miss = df.loc[df["weight_missing"] == 1, v].dropna()
+    obs  = df.loc[df["weight_missing"] == 0, v].dropna()
+    rows.append((v, f"{obs.median():.1f}", f"{miss.median():.1f}", stats.mannwhitneyu(miss, obs).pvalue))
+for v in bin_vars:    # proportions and chi-squared
+    obs_pct  = 100 * df.loc[df["weight_missing"] == 0, v].mean()
+    miss_pct = 100 * df.loc[df["weight_missing"] == 1, v].mean()
+    p = stats.chi2_contingency(pd.crosstab(df[v], df["weight_missing"]))[1]
+    rows.append((v, f"{obs_pct:.1f}%", f"{miss_pct:.1f}%", p))
+
+comparison = pd.DataFrame(rows, columns=["variable", "weight recorded", "weight missing", "p_value"])
+comparison["p_value"] = comparison["p_value"].round(4)
+comparison
+```
