@@ -374,3 +374,109 @@ summary = pd.DataFrame(
 ).round({"IRR": 2, "CI_lower": 2, "CI_upper": 2})
 summary
 ```
+
+## 5. Visualisations
+
+```{python}
+BLUE, ORANGE = "#257de0", "#f47230"
+INK, INK2, GRID = "#191919", "#666666", "#e5e5e5"
+plt.rcParams.update({
+    "font.size": 10, "axes.edgecolor": INK2, "axes.labelcolor": INK2,
+    "xtick.color": INK2, "ytick.color": INK2,
+    "axes.spines.top": False, "axes.spines.right": False})
+```
+
+### 5.1 ABG testing rate by IAC use (descriptive)
+
+```{python}
+df["abg_per_day"] = df["abg_count"] / df["icu_los_day"]
+groups = [df.loc[df["aline_flg"] == 0, "abg_per_day"],
+          df.loc[df["aline_flg"] == 1, "abg_per_day"]]
+
+fig, ax = plt.subplots(figsize=(5, 4))
+bp = ax.boxplot(groups, widths=0.5, patch_artist=True, showfliers=False,
+                medianprops=dict(color=INK, lw=2))
+for patch, c in zip(bp["boxes"], [ORANGE, BLUE]):
+    patch.set_facecolor(c); patch.set_edgecolor(c)
+ax.set_xticks([1, 2])
+ax.set_xticklabels([f"No IAC\n(n = {len(groups[0])})", f"IAC\n(n = {len(groups[1])})"], color=INK)
+ax.set_ylabel("ABG tests per ICU day")
+ax.set_title("ABG testing rate by IAC use (unadjusted)", loc="left", color=INK)
+ax.grid(axis="y", color=GRID); ax.set_axisbelow(True)
+fig.tight_layout()
+plt.show()
+```
+
+### 5.2 IAC effect across models
+
+```{python}
+models = summary.rename(columns={"Analysis": "model", "CI_lower": "lo", "CI_upper": "hi"})
+
+fig, ax = plt.subplots(figsize=(8, 3.2))
+y = np.arange(len(models))[::-1]
+ax.errorbar(models["IRR"], y,
+            xerr=[models["IRR"] - models["lo"], models["hi"] - models["IRR"]],
+            fmt="o", color=BLUE, elinewidth=2, capsize=0, markersize=8)
+for yi, (_, r) in zip(y, models.iterrows()):
+    ax.text(4.3, yi, f"{r.IRR:.2f} ({r.lo:.2f}-{r.hi:.2f})", va="center", color=INK, fontsize=9)
+ax.axvline(1, color=INK2, lw=1, ls="--")            # IRR = 1: no difference
+ax.set_xscale("log"); ax.set_xlim(0.8, 6.5); ax.minorticks_off()
+ax.set_xticks([1, 2, 3, 4]); ax.set_xticklabels(["1", "2", "3", "4"])
+ax.set_yticks(y); ax.set_yticklabels(models["model"], color=INK)
+ax.set_xlabel("Incidence rate ratio for IAC (log scale)")
+ax.set_title("ABG rate per ICU day: IAC vs no IAC", loc="left", color=INK)
+ax.grid(axis="x", color=GRID); ax.set_axisbelow(True)
+fig.tight_layout()
+plt.show()
+```
+
+### 5.3 All covariates in the main model
+
+```{python}
+labels = {"aline_flg": "IAC", "age": "Age (per year)", "gender_num": "Male",
+          "weight_1st": "Weight (per kg)", "service_num": "SICU", "sofa_1st": "SOFA (per point)",
+          "weekend_adm": "Weekend admission", "night_adm": "Night admission",
+          "chf_flg": "Congestive heart failure", "afib_flg": "Atrial fibrillation",
+          "renal_flg": "Chronic renal disease", "liver_flg": "Liver disease",
+          "copd_flg": "COPD", "cad_flg": "Coronary artery disease", "stroke_flg": "Stroke",
+          "mal_flg": "Malignancy", "resp_flg": "Respiratory disease",
+          "map_1st": "MAP (per mmHg)", "hr_1st": "Heart rate (per bpm)",
+          "spo2_1st": "SpO2 (per %)", "temp_1st": "Temperature (per °F)"}
+t = adjusted.rename(index=labels)
+
+fig, ax = plt.subplots(figsize=(7, 6.5))
+y = np.arange(len(t))[::-1]
+for yi, (name, r) in zip(y, t.iterrows()):
+    c = BLUE if r.p_value < 0.05 else "#9c9c9c"      # blue = statistically significant
+    ax.plot([r.CI_lower, r.CI_upper], [yi, yi], color=c, lw=2)
+    ax.plot(r.IRR, yi, "o", color=c, markersize=7)
+ax.axvline(1, color=INK2, lw=1, ls="--")
+ax.set_xscale("log"); ax.set_xlim(0.6, 4); ax.minorticks_off()
+ax.set_xticks([0.6, 0.8, 1, 1.5, 2, 3, 4])
+ax.set_xticklabels(["0.6", "0.8", "1", "1.5", "2", "3", "4"])
+ax.set_yticks(y); ax.set_yticklabels(t.index, color=INK)
+ax.set_xlabel("Adjusted incidence rate ratio (log scale)")
+ax.set_title("Main model: pooled IRRs (blue = p < 0.05)", loc="left", color=INK)
+ax.grid(axis="x", color=GRID); ax.set_axisbelow(True)
+fig.tight_layout()
+plt.show()
+```
+
+### 5.4 Imputation diagnostic: observed vs imputed weight
+
+```{python}
+w_mask = imp_df["weight_1st"].isna()
+imputed_all = pd.concat([d.loc[w_mask, "weight_1st"] for d in imputed_sets])
+bins = np.linspace(30, 200, 35)
+
+fig, ax = plt.subplots(figsize=(6, 3.8))
+ax.hist(imp_df["weight_1st"].dropna(), bins=bins, density=True, color=BLUE, alpha=0.6,
+        label=f"Observed (n = {(~w_mask).sum()})")
+ax.hist(imputed_all, bins=bins, density=True, histtype="step", color=ORANGE, lw=2,
+        label=f"Imputed (n = {w_mask.sum()} x {len(imputed_sets)} datasets)")
+ax.set_xlabel("Weight (kg)"); ax.set_ylabel("Density")
+ax.set_title("Observed vs imputed weight", loc="left", color=INK)
+ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
