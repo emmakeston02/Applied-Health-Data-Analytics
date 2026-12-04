@@ -239,4 +239,9 @@ for i in range(m):
     d = pd.DataFrame(imp.fit_transform(imp_df), columns=imp_df.columns, index=imp_df.index)
     d[binary_cols] = d[binary_cols].round()          # imputed binaries back to 0/1
     imputed_sets.append(d)
+
+# checking imputed vs observed weight
+w_mask = imp_df["weight_1st"].isna()
+print(f"Observed weight mean: {imp_df['weight_1st'].mean():.1f} kg")
+print(f"Imputed weight mean (dataset 1): {imputed_sets[0].loc[w_mask, 'weight_1st'].mean():.1f} kg")
 ```
