@@ -174,3 +174,21 @@ comparison = pd.DataFrame(rows, columns=["variable", "weight recorded", "weight 
 comparison["p_value"] = comparison["p_value"].round(4)
 comparison
 ```
+
+```{python}
+# 2. Which variables independently predict missingness?
+miss_model = smf.logit(
+    "weight_missing ~ aline_flg + age + gender_num + service_num + sofa_1st + abg_count + hosp_exp_flg + weekend_adm",
+    data=df).fit(disp=0)
+
+print(miss_model.summary2().tables[1].round(3))
+
+# Odds ratios with 95% CIs
+or_table = pd.DataFrame({
+    "OR": np.exp(miss_model.params),
+    "CI_lower": np.exp(miss_model.conf_int()[0]),
+    "CI_upper": np.exp(miss_model.conf_int()[1]),
+    "p_value": miss_model.pvalues
+}).round(3)
+or_table
+```
