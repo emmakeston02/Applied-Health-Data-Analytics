@@ -1,0 +1,25 @@
+Characteristic,No IAC (n = 787),IAC (n = 971),p value,n missing
+"Age, years, median (IQR)",51.0 (35.4-72.4),56.6 (41.1-73.3),0.004,0
+"Weight, kg, median (IQR)",75.8 (65.0-89.3),78.3 (67.0-90.0),0.075,110
+"SOFA score, median (IQR)",5.0 (4.0-6.0),6.0 (5.0-8.0),<0.001,6
+"SAPS I score, median (IQR)",12.0 (10.0-15.0),15.0 (13.0-18.0),<0.001,84
+"Mean arterial pressure, mmHg, median (IQR)",86.3 (76.8-98.0),88.0 (76.0-100.2),0.149,0
+"Heart rate, bpm, median (IQR)",87.0 (75.0-100.0),87.0 (74.0-99.0),0.352,10
+"SpO2, %, median (IQR)",100.0 (98.0-100.0),100.0 (98.0-100.0),0.508,0
+"Temperature, °F, median (IQR)",98.1 (97.0-99.3),98.1 (96.8-99.3),0.528,10
+"ICU length of stay, days, median (IQR)",1.7 (1.0-2.6),3.0 (1.8-5.4),<0.001,0
+"ABG tests, n, median (IQR)",1.0 (0.0-2.0),6.0 (4.0-12.0),<0.001,0
+"Male, n (%)",445 (56.6%),571 (58.8%),0.381,1
+"SICU (vs MICU/FICU), n (%)",284 (36.1%),682 (70.2%),<0.001,0
+"Weekend admission, n (%)",250 (31.8%),251 (25.8%),0.007,0
+"Night admission (19:00-06:59), n (%)",514 (65.3%),642 (66.1%),0.761,0
+"Congestive heart failure, n (%)",97 (12.3%),116 (11.9%),0.866,0
+"Atrial fibrillation, n (%)",82 (10.4%),125 (12.9%),0.130,0
+"Chronic renal disease, n (%)",28 (3.6%),32 (3.3%),0.866,0
+"Liver disease, n (%)",38 (4.8%),61 (6.3%),0.226,0
+"COPD, n (%)",81 (10.3%),76 (7.8%),0.086,0
+"Coronary artery disease, n (%)",51 (6.5%),72 (7.4%),0.503,0
+"Stroke, n (%)",70 (8.9%),152 (15.7%),<0.001,0
+"Malignancy, n (%)",92 (11.7%),164 (16.9%),0.003,0
+"Respiratory disease (non-COPD), n (%)",278 (35.3%),284 (29.2%),0.008,0
+"In-hospital death, n (%)",90 (11.4%),154 (15.9%),0.009,0
