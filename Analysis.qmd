@@ -127,6 +127,24 @@ print(f"Rows: {len(raw_data)} raw -> {len(df)} clean")
 log
 ```
 
+```{python}
+# Rows in the extract before and after cleaning
+n_raw = len(raw_data)
+n_clean = len(df)
+print(f"Rows before cleaning: {n_raw}")
+print(f"Rows after cleaning:  {n_clean} ({n_raw - n_clean} removed)")
+
+# Patients without an IAC (aline_flg == 0) in the clean data
+n_no_iac = (df["aline_flg"] == 1).sum()
+pct_no_iac = 100 * n_no_iac / n_clean
+print(f"aline_flg == 1: {n_no_iac} of {n_clean} rows ({pct_no_iac:.1f}%)")
+
+# Flag any missing aline_flg, since these fall outside both 0 and 1
+n_missing = df["aline_flg"].isna().sum()
+if n_missing:
+    print(f"Note: aline_flg is missing for {n_missing} rows")
+```
+
 
 ## 2. Missing data
 
@@ -250,7 +268,6 @@ print(f"Imputed weight mean (dataset 1): {imputed_sets[0].loc[w_mask, 'weight_1s
 
 ### 3.1 Model formula and overdispersion check
 
-Covariates were chosen on clinical grounds: demographics, SOFA score, admission timing, comorbidities and first-day vital signs.
 
 ```{python}
 adj_formula = ("abg_count ~ aline_flg + age + gender_num + weight_1st + service_num"
